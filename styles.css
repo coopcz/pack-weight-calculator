@@ -128,7 +128,20 @@ input:focus, select:focus, button:focus-visible {
 .banner.warn { background: #fbf1d6; color: #7a5600; }
 .banner.bad { background: #fbe3de; color: #9c2f1b; }
 
-.add-form { display: grid; grid-template-columns: 2fr 1fr 1.2fr auto; gap: 10px; }
+.add-form { display: grid; grid-template-columns: 2fr 1fr 0.6fr 1.2fr auto; gap: 10px; }
+
+.qty { display: inline-flex; align-items: center; gap: 2px; }
+.qty button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--line);
+  color: var(--ink);
+  line-height: 1;
+}
+.qty button:disabled { opacity: 0.35; cursor: default; filter: none; }
+.qty-count { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
 button {
   padding: 10px 18px;
   border: 0;

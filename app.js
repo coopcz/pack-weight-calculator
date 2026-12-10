@@ -32,7 +32,7 @@ const DEFAULT_ITEMS = [
   ["Headlamp", 3, "Essentials"],
   ["Map & compass", 3, "Essentials"],
   ["Phone & power bank", 10, "Essentials"],
-].map(([name, oz, category], i) => ({ id: "d" + i, name, oz, category }));
+].map(([name, oz, category], i) => ({ id: "d" + i, name, oz, qty: 1, category }));
 
 function defaultState() {
   // bodyWeight is always stored in pounds and item weights in ounces, whatever units are shown.
@@ -85,6 +85,11 @@ function formatWeight(oz) {
 const bodyToDisplay = lb => (isMetric() ? lb * KG_PER_LB : lb);
 const bodyFromDisplay = v => (isMetric() ? v / KG_PER_LB : v);
 
+// ---------- quantities ----------
+const MAX_QTY = 99;
+const qtyOf = it => it.qty || 1; // items saved before quantities existed count as 1
+const lineOz = it => it.oz * qtyOf(it); // weight of every copy of an item
+
 // ---------- elements ----------
 const $ = id => document.getElementById(id);
 const els = {
@@ -92,12 +97,12 @@ const els = {
   percent: $("percent"), total: $("totalWeight"),
   targetInfo: $("targetInfo"), meter: document.querySelector(".meter"),
   fill: $("meterFill"), banner: $("banner"), list: $("gearList"),
-  pct: $("meterPct"), form: $("addForm"), name: $("itemName"), weight: $("itemWeight"), category: $("itemCategory"),
+  pct: $("meterPct"), form: $("addForm"), name: $("itemName"), weight: $("itemWeight"), qty: $("itemQty"), category: $("itemCategory"),
 };
 
 // ---------- summary ----------
 function updateSummary() {
-  const total = state.items.reduce((sum, it) => sum + (state.checked[it.id] ? it.oz : 0), 0);
+  const total = state.items.reduce((sum, it) => sum + (state.checked[it.id] ? lineOz(it) : 0), 0);
   els.total.textContent = formatWeight(total);
 
   const bw = parseFloat(state.bodyWeight);
@@ -153,7 +158,7 @@ function renderList() {
     const sub = document.createElement("span");
     sub.className = "subtotal";
     const checkedItems = items.filter(i => state.checked[i.id]);
-    const packed = checkedItems.reduce((s, i) => s + i.oz, 0);
+    const packed = checkedItems.reduce((s, i) => s + lineOz(i), 0);
     sub.textContent = checkedItems.length + "/" + items.length + " · " + formatWeight(packed);
     head.append(h2, sub);
     card.append(head);
@@ -183,9 +188,33 @@ function renderList() {
       nameSpan.textContent = it.name;
       label.append(cb, nameSpan);
 
+      // Quantity stepper: change how many copies of this item are packed.
+      const qty = qtyOf(it);
+      const stepper = document.createElement("div");
+      stepper.className = "qty";
+      const makeStep = (text, label, delta) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = text;
+        b.setAttribute("aria-label", label + " " + it.name);
+        b.disabled = qty + delta < 1 || qty + delta > MAX_QTY;
+        b.addEventListener("click", () => {
+          it.qty = qty + delta;
+          saveState();
+          renderList();
+          updateSummary();
+        });
+        return b;
+      };
+      const count = document.createElement("span");
+      count.className = "qty-count";
+      count.textContent = qty;
+      stepper.append(makeStep("−", "Decrease quantity of", -1), count, makeStep("+", "Increase quantity of", 1));
+
       const w = document.createElement("span");
       w.className = "weight";
-      w.textContent = formatWeight(it.oz);
+      w.textContent = formatWeight(lineOz(it));
+      if (qty > 1) w.title = qty + " × " + formatWeight(it.oz);
 
       const del = document.createElement("button");
       del.type = "button";
@@ -201,7 +230,7 @@ function renderList() {
         updateSummary();
       });
 
-      row.append(label, w, del);
+      row.append(label, stepper, w, del);
       card.append(row);
     }
     els.list.append(card);
@@ -236,7 +265,8 @@ els.form.addEventListener("submit", e => {
   if (!name || !(typed >= 0)) return;
   const oz = isMetric() ? typed / G_PER_OZ : typed; // stored in ounces
   const id = "c" + Date.now() + Math.random().toString(36).slice(2, 6);
-  state.items.push({ id, name, oz, category: els.category.value });
+  const qty = Math.min(MAX_QTY, Math.max(1, parseInt(els.qty.value, 10) || 1));
+  state.items.push({ id, name, oz, qty, category: els.category.value });
   state.checked[id] = true; // new items start packed
   saveState();
   els.form.reset();

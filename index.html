@@ -49,6 +49,7 @@
       <form id="addForm" class="add-form">
         <input id="itemName" type="text" placeholder="Item name" required maxlength="60" aria-label="Item name">
         <input id="itemWeight" type="number" min="0" step="0.1" placeholder="Weight (oz)" required aria-label="Weight in ounces">
+        <input id="itemQty" type="number" min="1" max="99" step="1" value="1" aria-label="Quantity">
         <select id="itemCategory" aria-label="Category"></select>
         <button type="submit">Add</button>
       </form>
