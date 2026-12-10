@@ -35,7 +35,8 @@ const DEFAULT_ITEMS = [
 ].map(([name, oz, category], i) => ({ id: "d" + i, name, oz, category }));
 
 function defaultState() {
-  return { bodyWeight: "", percent: 20, checked: {}, items: DEFAULT_ITEMS.map(i => ({ ...i })) };
+  // bodyWeight is always stored in pounds and item weights in ounces, whatever units are shown.
+  return { units: "imperial", bodyWeight: "", percent: 20, checked: {}, items: DEFAULT_ITEMS.map(i => ({ ...i })) };
 }
 
 function loadState() {
@@ -62,10 +63,33 @@ function formatOz(oz) {
   return lb + " lb " + remText + " oz";
 }
 
+// ---------- units ----------
+// Everything is stored in imperial (oz / lb). Metric is only a display and input conversion.
+const G_PER_OZ = 28.349523125;
+const KG_PER_LB = 0.45359237;
+const isMetric = () => state.units === "metric";
+const round = (n, digits) => Math.round(n * 10 ** digits) / 10 ** digits;
+
+function formatKg(g) {
+  return String(round(g / 1000, 2)) + " kg";
+}
+
+// Format a weight given in ounces using the unit system the user picked.
+function formatWeight(oz) {
+  if (!isMetric()) return formatOz(oz);
+  const g = oz * G_PER_OZ;
+  return g >= 1000 ? formatKg(g) : Math.round(g) + " g";
+}
+
+// Body weight is stored in lb; show and read it as kg in metric mode.
+const bodyToDisplay = lb => (isMetric() ? lb * KG_PER_LB : lb);
+const bodyFromDisplay = v => (isMetric() ? v / KG_PER_LB : v);
+
 // ---------- elements ----------
 const $ = id => document.getElementById(id);
 const els = {
-  bodyWeight: $("bodyWeight"), percent: $("percent"), total: $("totalWeight"),
+  bodyWeight: $("bodyWeight"), bodyLabel: $("bodyWeightLabel"), unitButtons: document.querySelectorAll("[data-units]"),
+  percent: $("percent"), total: $("totalWeight"),
   targetInfo: $("targetInfo"), meter: document.querySelector(".meter"),
   fill: $("meterFill"), banner: $("banner"), list: $("gearList"),
   pct: $("meterPct"), form: $("addForm"), name: $("itemName"), weight: $("itemWeight"), category: $("itemCategory"),
@@ -74,7 +98,7 @@ const els = {
 // ---------- summary ----------
 function updateSummary() {
   const total = state.items.reduce((sum, it) => sum + (state.checked[it.id] ? it.oz : 0), 0);
-  els.total.textContent = formatOz(total);
+  els.total.textContent = formatWeight(total);
 
   const bw = parseFloat(state.bodyWeight);
   const pct = parseFloat(state.percent);
@@ -94,7 +118,8 @@ function updateSummary() {
   }
 
   const ratio = total / limit;
-  els.targetInfo.textContent = "of " + formatOz(limit) + " target (" + pct + "% of " + bw + " lb)";
+  const bodyText = round(bodyToDisplay(bw), 1) + (isMetric() ? " kg" : " lb");
+  els.targetInfo.textContent = "of " + formatWeight(limit) + " target (" + pct + "% of " + bodyText + ")";
   els.pct.textContent = Math.round(ratio * 100) + "%";
   els.fill.style.width = Math.min(ratio, 1) * 100 + "%";
   els.meter.setAttribute("aria-valuenow", String(Math.round(Math.min(ratio, 1) * 100)));
@@ -103,13 +128,13 @@ function updateSummary() {
   if (ratio > 1) {
     els.fill.classList.add("bad");
     els.banner.classList.add("bad");
-    els.banner.textContent = "Over target by " + formatOz(total - limit) + ". Consider dropping something.";
+    els.banner.textContent = "Over target by " + formatWeight(total - limit) + ". Consider dropping something.";
   } else if (ratio >= 0.8) {
     els.fill.classList.add("warn");
     els.banner.classList.add("warn");
-    els.banner.textContent = "Getting close: " + formatOz(limit - total) + " left before your target.";
+    els.banner.textContent = "Getting close: " + formatWeight(limit - total) + " left before your target.";
   } else {
-    els.banner.textContent = "You're under target with " + formatOz(limit - total) + " to spare.";
+    els.banner.textContent = "You're under target with " + formatWeight(limit - total) + " to spare.";
   }
 }
 
@@ -129,7 +154,7 @@ function renderList() {
     sub.className = "subtotal";
     const checkedItems = items.filter(i => state.checked[i.id]);
     const packed = checkedItems.reduce((s, i) => s + i.oz, 0);
-    sub.textContent = checkedItems.length + "/" + items.length + " · " + formatOz(packed);
+    sub.textContent = checkedItems.length + "/" + items.length + " · " + formatWeight(packed);
     head.append(h2, sub);
     card.append(head);
 
@@ -160,7 +185,7 @@ function renderList() {
 
       const w = document.createElement("span");
       w.className = "weight";
-      w.textContent = formatOz(it.oz);
+      w.textContent = formatWeight(it.oz);
 
       const del = document.createElement("button");
       del.type = "button";
@@ -185,10 +210,19 @@ function renderList() {
 
 // ---------- events ----------
 els.bodyWeight.addEventListener("input", () => {
-  state.bodyWeight = els.bodyWeight.value;
+  const typed = parseFloat(els.bodyWeight.value);
+  // Convert what was typed (lb or kg) back to pounds for storage.
+  state.bodyWeight = typed > 0 ? String(bodyFromDisplay(typed)) : "";
   saveState();
   updateSummary();
 });
+
+els.unitButtons.forEach(btn => btn.addEventListener("click", () => {
+  if (state.units === btn.dataset.units) return;
+  state.units = btn.dataset.units;
+  saveState();
+  applyUnits();
+}));
 els.percent.addEventListener("input", () => {
   state.percent = els.percent.value;
   saveState();
@@ -198,8 +232,9 @@ els.percent.addEventListener("input", () => {
 els.form.addEventListener("submit", e => {
   e.preventDefault();
   const name = els.name.value.trim();
-  const oz = parseFloat(els.weight.value);
-  if (!name || !(oz >= 0)) return;
+  const typed = parseFloat(els.weight.value);
+  if (!name || !(typed >= 0)) return;
+  const oz = isMetric() ? typed / G_PER_OZ : typed; // stored in ounces
   const id = "c" + Date.now() + Math.random().toString(36).slice(2, 6);
   state.items.push({ id, name, oz, category: els.category.value });
   state.checked[id] = true; // new items start packed
@@ -217,7 +252,19 @@ for (const cat of CATEGORIES) {
   opt.value = opt.textContent = cat;
   els.category.append(opt);
 }
-els.bodyWeight.value = state.bodyWeight;
+// Refresh every piece of the page that depends on the chosen unit system.
+function applyUnits() {
+  const metric = isMetric();
+  els.unitButtons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.units === state.units)));
+  els.bodyLabel.textContent = metric ? "Body weight (kg)" : "Body weight (lb)";
+  els.weight.placeholder = metric ? "Weight (g)" : "Weight (oz)";
+  els.weight.setAttribute("aria-label", metric ? "Weight in grams" : "Weight in ounces");
+  els.weight.step = metric ? "1" : "0.1";
+  const bw = parseFloat(state.bodyWeight);
+  els.bodyWeight.value = bw > 0 ? round(bodyToDisplay(bw), 1) : "";
+  renderList();
+  updateSummary();
+}
+
 els.percent.value = state.percent;
-renderList();
-updateSummary();
+applyUnits();

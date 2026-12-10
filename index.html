@@ -14,9 +14,14 @@
 
   <main>
     <section class="card summary" aria-label="Pack summary">
+      <div class="unit-toggle" role="group" aria-label="Units">
+        <button type="button" data-units="imperial" aria-pressed="true">lb / oz</button>
+        <button type="button" data-units="metric" aria-pressed="false">kg / g</button>
+      </div>
+
       <div class="settings">
         <label>
-          Body weight (lb)
+          <span id="bodyWeightLabel">Body weight (lb)</span>
           <input id="bodyWeight" type="number" min="0" step="1" placeholder="e.g. 160">
         </label>
         <label>
