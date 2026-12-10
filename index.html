@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pack Weight Calculator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="hero">
+    <h1>Pack Weight Calculator</h1>
+    <p>Check off your gear and keep your pack under target.</p>
+  </header>
+
+  <main>
+    <section class="card summary" aria-label="Pack summary">
+      <div class="settings">
+        <label>
+          Body weight (lb)
+          <input id="bodyWeight" type="number" min="0" step="1" placeholder="e.g. 160">
+        </label>
+        <label>
+          Target (% of body weight)
+          <input id="percent" type="number" min="1" max="100" step="1">
+        </label>
+      </div>
+
+      <div class="total">
+        <span class="total-label">Pack weight</span>
+        <span id="totalWeight" class="total-value">0 oz</span>
+        <span id="targetInfo" class="target-info"></span>
+        <span id="meterPct" class="meter-pct"></span>
+      </div>
+
+      <div class="meter" role="progressbar" aria-label="Pack weight versus target" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="meterFill" class="meter-fill"></div>
+      </div>
+
+      <div id="banner" class="banner" role="status" hidden></div>
+    </section>
+
+    <section class="card" aria-label="Add item">
+      <h2>Add your own item</h2>
+      <form id="addForm" class="add-form">
+        <input id="itemName" type="text" placeholder="Item name" required maxlength="60" aria-label="Item name">
+        <input id="itemWeight" type="number" min="0" step="0.1" placeholder="Weight (oz)" required aria-label="Weight in ounces">
+        <select id="itemCategory" aria-label="Category"></select>
+        <button type="submit">Add</button>
+      </form>
+    </section>
+
+    <section id="gearList" aria-label="Gear list"></section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

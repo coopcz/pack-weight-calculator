@@ -1,0 +1,7 @@
+.claude/
+.venv/
+.DS_Store
+# class project log (kept local)
+project-log.pdf
+build_project_log.py
+app-screenshot.jpg
